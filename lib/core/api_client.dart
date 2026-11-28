@@ -210,8 +210,13 @@ class ApiClient {
   }
 
   /// Desktop SSO 轮询：把 session_id 放在唯一路径段，避开 CDN 路径缓存。
+  ///
+  /// 每次轮询都追加随机 nonce（`/sso/desktop/poll/<sid>/<rand>`），否则 CDN 会按
+  /// 路径缓存首个 `{status:pending}` 响应，导致登录完成后客户端仍永远拿到 pending。
+  /// 服务端会取最后一段前的部分作为 session_id。
   Future<Map<String, dynamic>> ssoDesktopPoll(String sessionId) async {
-    return get('/sso/desktop/poll/$sessionId');
+    final rand = _randNonce();
+    return get('/sso/desktop/poll/$sessionId/$rand');
   }
 
   /// 生成短随机串，用于给 GET 路径追加唯一段（CDN 按路径缓存的规避）。
