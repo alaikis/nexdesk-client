@@ -137,7 +137,7 @@ class ApiClient {
       if (response.body.isEmpty) return {};
       return jsonDecode(response.body) as Map<String, dynamic>;
     }
-    if (response.statusCode == 401 && _refreshToken != null) {
+    if (response.statusCode == 401 && _refreshToken != null && path != '/auth/refresh') {
       if (await _tryRefreshToken()) {
         final uri = Uri.parse('${AppConfig.apiBaseUrl}$path');
         final newHeaders = <String, String>{'Content-Type': 'application/json'};
