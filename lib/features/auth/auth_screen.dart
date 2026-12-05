@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'auth_provider.dart';
 import '../../theme/app_theme.dart';
@@ -26,7 +27,10 @@ class _AuthScreenState extends State<AuthScreen> {
     final ok = await auth.startSSOLogin();
 
     if (!mounted) return;
-    if (!ok) {
+    if (ok) {
+      // 登录成功：显式跳转主界面（GoRouter 未配 refreshListenable，redirect 不会自动重跑）。
+      context.go('/devices');
+    } else {
       setState(() => _error = auth.lastError);
     }
   }
