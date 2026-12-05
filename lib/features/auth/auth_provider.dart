@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:desktop_webview_window/desktop_webview_window.dart';
 
 import '../../core/api_client.dart';
 import '../../core/secure_storage_service.dart';
@@ -57,8 +59,29 @@ class AuthProvider with ChangeNotifier {
   /// 授权窗口超时后重新获取 auth_url 的最大次数（0 表示不刷新）。
   final int maxRefresh;
 
-  static Future<bool> _openInBrowser(Uri uri) =>
-      launchUrl(uri, mode: LaunchMode.externalApplication);
+  static Future<bool> _openInBrowser(Uri uri) async {
+    // 内嵌授权窗口：用应用控制的原生 webview 打开授权页，登录完成后自动关闭
+    // （window.close 对系统浏览器无效；webview 由应用主动关闭）。
+    try {
+      final available = await WebviewWindow.isWebviewAvailable();
+      if (available) {
+        final webview = await WebviewWindow.create();
+        webview.navigationState.addListener(() {
+          final url = webview.navigationState.value.url;
+          if ((url ?? '').contains('/api/v1/sso/callback')) {
+            // 让导航先完成（服务端回调处理会话置为 complete），再关闭窗口。
+            Timer(const Duration(milliseconds: 1200), webview.close);
+          }
+        });
+        await webview.launch(uri.toString());
+        return true;
+      }
+    } catch (e) {
+      debugPrint('desktop webview unavailable, fallback to browser: $e');
+    }
+    // 兜底：系统浏览器。
+    return launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
 
   AuthStatus _status = AuthStatus.unknown;
   String? _userId;
